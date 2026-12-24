@@ -9,6 +9,14 @@ const geo: FullQuestion = { id: "q1", roundTitle: "", type: "geo", prompt: "", a
 const closest: FullQuestion = { id: "q2", roundTitle: "", type: "number", mode: "closest", prompt: "", answer: 100 };
 const exact: FullQuestion = { id: "q3", roundTitle: "", type: "number", mode: "exact", prompt: "", answer: 1974 };
 const text: FullQuestion = { id: "q4", roundTitle: "", type: "text", prompt: "", answer: "Volvo" };
+const choice: FullQuestion = {
+  id: "q5",
+  roundTitle: "",
+  type: "choice",
+  prompt: "",
+  options: [{ text: "A" }, { text: "B" }, { text: "C" }],
+  answer: 1,
+};
 
 describe("haversineKm", () => {
   it("Oslo–Bergen is about 305 km", () => {
@@ -60,5 +68,13 @@ describe("sumScores", () => {
         { a: 2, b: null },
       ]),
     ).toEqual({ a: 3, b: 0.75 });
+  });
+});
+
+describe("choice questions", () => {
+  it("every team with the right option scores; wrong or missing scores 0", () => {
+    expect(scoreQuestion(choice, { a: 1, b: 1 }, {})).toEqual({ a: 1, b: 1 });
+    expect(scoreQuestion(choice, { a: 0, b: 1 }, {})).toEqual({ a: 0, b: 1 });
+    expect(scoreQuestion(choice, { a: 2 }, {})).toEqual({ a: 0, b: 0 });
   });
 });

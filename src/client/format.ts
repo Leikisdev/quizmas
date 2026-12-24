@@ -8,9 +8,11 @@ export function formatNumber(n: number, maxDecimals = 2): string {
 
 export const formatPoints = (p: number) => formatNumber(p);
 
-export function formatAnswer(q: Pick<PublicQuestion, "type" | "unit">, v: AnswerValue | undefined): string {
+export function formatAnswer(q: Pick<PublicQuestion, "type" | "unit" | "options">, v: AnswerValue | undefined): string {
   if (v === undefined || (typeof v === "string" && !v.trim())) return s.noAnswer;
+  if (q.type === "choice" && typeof v === "number") return q.options?.[v]?.text ?? "?";
   if (typeof v === "string") return v;
+  if (Array.isArray(v)) return v.map((x, i) => `${i + 1}. ${x.trim() || "–"}`).join("\n");
   if (typeof v === "number") return q.unit ? `${formatNumber(v)} ${q.unit}` : formatNumber(v);
   return s.pinPlaced;
 }

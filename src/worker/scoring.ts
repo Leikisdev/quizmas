@@ -2,7 +2,8 @@ import type { AnswerValue, FullQuestion, LatLng, QuestionScore, TeamId } from ".
 import { TEAM_IDS } from "../shared/types";
 
 /** Questions the host judges by hand. */
-export const isJudged = (q: FullQuestion) => q.type === "text" || (q.type === "number" && q.mode === "exact");
+export const isJudged = (q: FullQuestion) =>
+  q.type === "text" || q.type === "list" || (q.type === "number" && q.mode === "exact");
 
 /** Great-circle distance in km. */
 export function haversineKm(a: LatLng, b: LatLng): number {
@@ -23,7 +24,7 @@ export function distances(
   for (const t of TEAM_IDS) {
     const a = answers[t];
     if (a === undefined) continue;
-    if (q.type === "geo" && typeof a === "object") out[t] = haversineKm(a, q.answer);
+    if (q.type === "geo" && typeof a === "object" && !Array.isArray(a)) out[t] = haversineKm(a, q.answer);
     if (q.type === "number" && typeof a === "number") out[t] = Math.abs(a - q.answer);
   }
   return out;
@@ -32,6 +33,7 @@ export function distances(
 /**
  * Points per team for one question.
  * - Judged questions: the host's verdict; a blank answer scores 0 without a verdict; otherwise null (pending).
+ * - Choice questions: every team that picked the right option gets `points`.
  * - Closest questions: the closer team gets `points`; a tie gives both; no answer gives 0.
  */
 export function scoreQuestion(
@@ -50,6 +52,12 @@ export function scoreQuestion(
   }
 
   const points = q.points ?? 1;
+  if (q.type === "choice") {
+    const score = { a: 0, b: 0 } as QuestionScore;
+    for (const t of TEAM_IDS) if (answers[t] === q.answer) score[t] = points;
+    return score;
+  }
+
   const d = distances(q, answers);
   const best = Math.min(...TEAM_IDS.map((t) => d[t] ?? Infinity));
   const score = { a: 0, b: 0 } as QuestionScore;
@@ -59,6 +67,7 @@ export function scoreQuestion(
 }
 
 function isBlank(a: AnswerValue | undefined) {
+  if (Array.isArray(a)) return a.every((x) => x.trim() === "");
   return a === undefined || (typeof a === "string" && a.trim() === "");
 }
 

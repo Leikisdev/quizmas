@@ -15,6 +15,8 @@ type QuestionBase = {
   prompt: string;
   /** Path under public/images/, e.g. "geo/bryggen.jpg". */
   image?: string;
+  /** Shown on the TV instead of `image` once the correct answer is revealed. */
+  revealImage?: string;
   /** Points for auto-scored questions (default 1). For judged questions it sets the quick-buttons on the host screen. */
   points?: number;
 };
@@ -36,7 +38,15 @@ export type GeoQuestion = QuestionBase & {
   start?: MapView;
 };
 
-export type Question = TextQuestion | NumberQuestion | GeoQuestion;
+/** Several short answers on one page, one input per clue. The host judges; answer[i] belongs to clues[i]. */
+export type ListQuestion = QuestionBase & { type: "list"; clues: string[]; answer: string[] };
+
+/** One card in a choice question: an image (path under public/images/) or a big emoji, with text below. */
+export type ChoiceOption = { text: string; image?: string; emoji?: string };
+/** Pick one card. answer is the index (0-based) of the correct option; right answer gets `points` automatically. */
+export type ChoiceQuestion = QuestionBase & { type: "choice"; options: ChoiceOption[]; answer: number };
+
+export type Question = TextQuestion | NumberQuestion | GeoQuestion | ListQuestion | ChoiceQuestion;
 export type Round = { title: string; questions: Question[] };
 export type Quiz = {
   /** File names under public/mascots/. */
@@ -59,9 +69,11 @@ export type PublicQuestion = {
   mode?: NumberQuestion["mode"];
   unit?: string;
   start?: MapView;
+  clues?: string[];
+  options?: ChoiceOption[];
 };
 
-export type AnswerValue = string | number | LatLng;
+export type AnswerValue = string | number | LatLng | string[];
 
 export type TeamInfo = {
   id: TeamId;
@@ -91,6 +103,7 @@ export type RevealView = {
   teamAnswers: Partial<Record<TeamId, AnswerValue>>;
   correct?: AnswerValue;
   label?: string;
+  revealImage?: string;
   score?: QuestionScore;
   /** Distance in km (geo) or absolute difference (number), for display. */
   distance?: Partial<Record<TeamId, number>>;

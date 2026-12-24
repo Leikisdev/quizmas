@@ -2,9 +2,9 @@ import confetti from "canvas-confetti";
 import { useEffect } from "react";
 import type { LatLng, RevealView, ScreenView, TeamInfo } from "../../shared/types";
 import { api, usePoll } from "../api";
-import { Mascot, NumberLine, QuestionImage } from "../components/bits";
+import { ChoiceCards, FlyingBackground, Mascot, NumberLine, QuestionImage } from "../components/bits";
 import { GeoReveal } from "../components/maps";
-import { formatAnswer, formatNumber, formatPoints, teamName } from "../format";
+import { formatAnswer, formatNumber, formatPoints, imageUrl, teamName } from "../format";
 import { s } from "../strings";
 
 export function Screen() {
@@ -13,6 +13,7 @@ export function Screen() {
 
   return (
     <div className="tv">
+      {(data.phase === "lobby" || data.phase === "playing") && <FlyingBackground />}
       {data.phase === "lobby" && <Lobby teams={data.teams} />}
       {data.phase === "playing" && <Progress view={data} />}
       {data.phase === "reveal" && data.reveal && <Reveal view={data} reveal={data.reveal} />}
@@ -21,9 +22,14 @@ export function Screen() {
   );
 }
 
+const Logo = ({ small }: { small?: boolean }) => (
+  <img className={`tv-logo ${small ? "small" : ""}`} src={imageUrl("Bjelland_christmas.png")} alt="" />
+);
+
 function Lobby({ teams }: { teams: TeamInfo[] }) {
   return (
     <div className="tv-center">
+      <Logo />
       <h1 className="tv-title">{s.homeTitle}</h1>
       <div className="tv-teams">
         {teams.map((t) => (
@@ -40,6 +46,7 @@ function Lobby({ teams }: { teams: TeamInfo[] }) {
 function Progress({ view }: { view: ScreenView }) {
   return (
     <div className="tv-center">
+      <Logo />
       <h1 className="tv-title">{s.quizRunning}</h1>
       <div className="tv-progress">
         {view.teams.map((t) => (
@@ -65,10 +72,15 @@ function Reveal({ view, reveal: r }: { view: ScreenView; reveal: RevealView }) {
 
   return (
     <div className="tv-reveal">
-      <div className="question-meta tv-meta">
-        {q.roundTitle} · {s.questionOf(r.index + 1, r.total)}
+      <div className="tv-reveal-header">
+        <div>
+          <div className="question-meta tv-meta">
+            {q.roundTitle} · {s.questionOf(r.index + 1, r.total)}
+          </div>
+          <h1 className="tv-prompt">{q.prompt}</h1>
+        </div>
+        <Logo small />
       </div>
-      <h1 className="tv-prompt">{q.prompt}</h1>
 
       {q.type === "geo" ? (
         <div className="tv-geo">
@@ -80,10 +92,16 @@ function Reveal({ view, reveal: r }: { view: ScreenView; reveal: RevealView }) {
             correct={r.showAnswer ? (r.correct as LatLng) : undefined}
           />
         </div>
+      ) : q.type === "choice" ? (
+        <ChoiceCards
+          options={q.options ?? []}
+          correct={r.showAnswer ? (r.correct as number) : undefined}
+          marks={teams.map((t) => ({ mascot: t.mascot, option: r.teamAnswers[t.id] as number | undefined }))}
+        />
       ) : (
-        q.image && (
+        (r.revealImage ?? q.image) && (
           <div className="tv-image">
-            <QuestionImage file={q.image} />
+            <QuestionImage file={(r.revealImage ?? q.image)!} />
           </div>
         )
       )}
@@ -186,6 +204,7 @@ function Final({ view }: { view: ScreenView }) {
             <h1>{teamName(winner)}</h1>
             <p className="tv-final-score">{s.points(formatPoints(view.totals[winner.id]))}</p>
           </div>
+          <h2 className="muted">{s.loser}</h2>
           {ranked.slice(1).map((t) => (
             <div key={t.id} className="tv-runner-up">
               <Mascot file={t.mascot} size={90} />

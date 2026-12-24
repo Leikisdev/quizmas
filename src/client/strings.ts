@@ -9,19 +9,27 @@ export const s = {
   loading: "Laster …",
 
   // Home
-  homeTitle: "Quizmas 🎄",
+  homeTitle: "Bjellands Julequiz",
   homeLinks: "Velg skjerm:",
   screenLink: "TV-skjerm",
 
   // Team setup
   setupTitle: "Velg lagnavn og maskot",
   teamNameLabel: "Lagnavn",
-  teamNamePlaceholder: "F.eks. Nissebanden",
+  teamNamePlaceholder: "F.eks. Leik's fanclub",
   pickMascot: "Velg maskot",
   mascotTaken: "Tatt",
+  /** Shown below each mascot in the picker, keyed by file name in quiz.ts. */
+  mascotNames: {
+    "molly_mascot.svg": "Rudolf",
+    "grinch.svg": "Grinchen",
+    "santa_dad.svg": "Nissefar",
+    "askepott.svg": "Askepott",
+    "evil_stepmom.svg": "Askepotts onde stemor",
+  } as Record<string, string>,
   confirmSetup: "Vi er klare!",
   mascotTakenError: "Den maskoten ble nettopp tatt av det andre laget. Velg en annen!",
-  waitingForStart: "Venter på at quizmasteren starter quizen …",
+  waitingForStart: "Venter på at o store quizmaster starter quizen …",
 
   // Team play
   answered: (a: number, n: number) => `${a} av ${n} besvart`,
@@ -32,6 +40,8 @@ export const s = {
   invalidNumber: "Det er ikke et gyldig tall",
   geoHint: "Klikk på kartet for å plassere maskoten deres.",
   geoPlaced: "Plassert! Klikk et annet sted for å flytte.",
+  geoTimeLeft: (clock: string) => `⏱ ${clock}`,
+  geoTimeUp: "⏱ Tiden er ute! Svaret er låst.",
   saving: "Lagrer …",
   saved: "Lagret ✓",
   saveFailed: "Kunne ikke lagre – prøver igjen …",
@@ -55,7 +65,8 @@ export const s = {
   judging: "Dommeren vurderer …",
   pinPlaced: "📍 Nål plassert",
   kmOff: (km: string) => `${km} km unna`,
-  winner: "Vinneren er …",
+  winner: "Årets skarpeste Bjelland-er …",
+  loser: "… og årets sløveste Bjelland-er",
   tie: "Uavgjort!",
   points: (p: string) => `${p} poeng`,
 

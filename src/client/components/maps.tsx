@@ -51,13 +51,14 @@ export function GeoPicker({
   value?: LatLng;
   start?: MapView;
   mascot: string;
-  onPick: (p: LatLng) => void;
+  /** Leave out to lock the pin (e.g. when time is up). */
+  onPick?: (p: LatLng) => void;
 }) {
   const view = start ?? WORLD;
   return (
     <MapContainer center={[view.lat, view.lng]} zoom={view.zoom} className="map" worldCopyJump>
       <Tiles />
-      <ClickToPlace onPick={onPick} />
+      {onPick && <ClickToPlace onPick={onPick} />}
       {value && <Marker position={[value.lat, value.lng]} icon={mascotIcon(mascot)} />}
     </MapContainer>
   );

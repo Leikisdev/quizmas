@@ -7,7 +7,7 @@ const SCHEMA = [
     mascot TEXT NOT NULL UNIQUE,
     submitted_at INTEGER
   )`,
-  // value is JSON: a string, a number, or {"lat":..,"lng":..}
+  // value is JSON: a string, a number, {"lat":..,"lng":..}, or a string array (list questions)
   `CREATE TABLE IF NOT EXISTS answers (
     team TEXT NOT NULL,
     question_id TEXT NOT NULL,

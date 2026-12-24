@@ -43,6 +43,8 @@ function toPublic(q: FullQuestion): PublicQuestion {
     mode: q.type === "number" ? q.mode : undefined,
     unit: q.type === "number" ? q.unit : undefined,
     start: q.type === "geo" ? q.start : undefined,
+    clues: q.type === "list" ? q.clues : undefined,
+    options: q.type === "choice" ? q.options : undefined,
   };
 }
 
@@ -115,6 +117,7 @@ function revealView(game: Game): RevealView | undefined {
   if (showAnswer) {
     view.correct = q.answer;
     view.label = q.type === "geo" ? q.label : undefined;
+    view.revealImage = q.revealImage;
     view.score = scoreQuestion(q, teamAnswers, game.verdicts.get(q.id) ?? {});
     if (!isJudged(q)) view.distance = distances(q, teamAnswers);
   }
@@ -136,6 +139,11 @@ function parseAnswer(q: FullQuestion, v: unknown): AnswerValue | null | undefine
   if (v === null) return null;
   if (q.type === "text") return typeof v === "string" && v.length <= 500 ? v : undefined;
   if (q.type === "number") return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+  if (q.type === "choice") return Number.isInteger(v) && (v as number) >= 0 && (v as number) < q.options.length ? (v as number) : undefined;
+  if (q.type === "list") {
+    const ok = Array.isArray(v) && v.length === q.clues.length && v.every((x) => typeof x === "string" && x.length <= 500);
+    return ok ? (v as string[]) : undefined;
+  }
   if (typeof v === "object" && v && "lat" in v && "lng" in v) {
     const { lat, lng } = v as { lat: unknown; lng: unknown };
     if (typeof lat === "number" && typeof lng === "number" && Math.abs(lat) <= 90 && Number.isFinite(lng)) {

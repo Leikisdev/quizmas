@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnswerValue, LatLng, PublicQuestion, TeamId, TeamView } from "../../shared/types";
 import { api, ApiError, usePoll } from "../api";
-import { Mascot, QuestionImage } from "../components/bits";
+import { ChoiceCards, FlyingBackground, Mascot, QuestionImage } from "../components/bits";
 import { GeoPicker } from "../components/maps";
-import { formatNumber, mascotUrl, parseNumber } from "../format";
+import { formatNumber, imageUrl, mascotUrl, parseNumber } from "../format";
 import { s } from "../strings";
 
 export function Play({ team }: { team: TeamId }) {
@@ -13,13 +13,19 @@ export function Play({ team }: { team: TeamId }) {
   const me = data.teams.find((t) => t.id === team)!;
 
   if (data.phase === "lobby") {
-    if (!me.name) return <Setup team={team} view={data} onDone={refresh} />;
     return (
-      <div className="page center">
-        <Mascot file={me.mascot} size={160} />
-        <h1>{me.name}</h1>
-        <p className="muted">{s.waitingForStart}</p>
-      </div>
+      <>
+        <FlyingBackground count={8} />
+        {!me.name ? (
+          <Setup team={team} view={data} onDone={refresh} />
+        ) : (
+          <div className="page center">
+            <Mascot file={me.mascot} size={160} />
+            <h1>{me.name}</h1>
+            <p className="muted">{s.waitingForStart}</p>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -50,6 +56,7 @@ function Setup({ team, view, onDone }: { team: TeamId; view: TeamView; onDone: (
     setError(null);
     try {
       await api("POST", `/api/team/${team}/setup`, { name, mascot });
+      clearGeoTimers();
       onDone();
     } catch (err) {
       setError(err instanceof ApiError && err.message === "mascot taken" ? s.mascotTakenError : s.somethingWrong(String(err)));
@@ -62,6 +69,10 @@ function Setup({ team, view, onDone }: { team: TeamId; view: TeamView; onDone: (
 
   return (
     <form className="page setup" onSubmit={submit}>
+      <div className="setup-brand">
+        <img src={imageUrl("Bjelland_christmas.png")} alt="" />
+        <span className="brand-title">{s.homeTitle}</span>
+      </div>
       <h1>{s.setupTitle}</h1>
       <label className="field">
         <span>{s.teamNameLabel}</span>
@@ -79,6 +90,7 @@ function Setup({ team, view, onDone }: { team: TeamId; view: TeamView; onDone: (
               onClick={() => setMascot(m)}
             >
               <img src={mascotUrl(m)} alt="" />
+              <span className="mascot-name">{s.mascotNames[m] ?? m}</span>
               {taken.has(m) && <span className="taken">{s.mascotTaken}</span>}
             </button>
           ))}
@@ -220,7 +232,7 @@ function Quiz({ team, view, onSubmitted }: { team: TeamId; view: TeamView; onSub
           {q.roundTitle} · {index + 1}/{questions.length}
         </div>
         <h2 className="question-prompt">{q.prompt}</h2>
-        <QuestionInput key={q.id} q={q} value={answers[q.id]} mascot={me.mascot!} onChange={(v, d) => setAnswer(q.id, v, d)} />
+        <QuestionInput key={q.id} team={team} q={q} value={answers[q.id]} mascot={me.mascot!} onChange={(v, d) => setAnswer(q.id, v, d)} />
       </main>
 
       <footer className="quiz-footer">
@@ -253,34 +265,34 @@ function Quiz({ team, view, onSubmitted }: { team: TeamId; view: TeamView; onSub
   );
 }
 
-const isAnswered = (v: AnswerValue | undefined) => v !== undefined && !(typeof v === "string" && !v.trim());
+const isAnswered = (v: AnswerValue | undefined) =>
+  v !== undefined && !(typeof v === "string" && !v.trim()) && !(Array.isArray(v) && v.every((x) => !x.trim()));
 
 function QuestionInput({
+  team,
   q,
   value,
   mascot,
   onChange,
 }: {
+  team: TeamId;
   q: PublicQuestion;
   value: AnswerValue | undefined;
   mascot: string;
   onChange: (v: AnswerValue | null, debounceMs?: number) => void;
 }) {
   if (q.type === "geo") {
-    return (
-      <div className="geo-layout">
-        {q.image && <QuestionImage file={q.image} />}
-        <div className="geo-map">
-          <GeoPicker value={value as LatLng | undefined} start={q.start} mascot={mascot} onPick={(p) => onChange(p, 0)} />
-          <p className="muted">{value ? s.geoPlaced : s.geoHint}</p>
-        </div>
-      </div>
-    );
+    return <GeoQuestion team={team} q={q} value={value as LatLng | undefined} mascot={mascot} onChange={onChange} />;
+  }
+  if (q.type === "choice") {
+    return <ChoiceCards options={q.options ?? []} selected={value as number | undefined} onPick={(i) => onChange(i, 0)} />;
   }
   return (
     <div className="answer-layout">
       {q.image && <QuestionImage file={q.image} />}
-      {q.type === "text" ? (
+      {q.type === "list" ? (
+        <ListInputs clues={q.clues ?? []} value={value as string[] | undefined} onChange={onChange} />
+      ) : q.type === "text" ? (
         <textarea
           className="answer-input"
           value={(value as string | undefined) ?? ""}
@@ -293,6 +305,86 @@ function QuestionInput({
         <NumberInput value={value as number | undefined} unit={q.unit} onChange={onChange} />
       )}
     </div>
+  );
+}
+
+// ---- Geo: 2-minute limit per location ----
+
+const GEO_SECONDS = 120;
+const GEO_TIMER_PREFIX = "quizmas-geo-start:";
+
+/** Forget all geo start times; called when a team sets up for a new game. */
+function clearGeoTimers() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith(GEO_TIMER_PREFIX)) localStorage.removeItem(k);
+}
+
+/**
+ * Seconds left on a geo question. The clock starts the first time the team opens the question and is
+ * kept in localStorage, so navigating away and back (or reloading) doesn't restart it.
+ */
+function useGeoTimeLeft(team: TeamId, questionId: string) {
+  const [startedAt] = useState(() => {
+    const key = `${GEO_TIMER_PREFIX}${team}:${questionId}`;
+    const stored = Number(localStorage.getItem(key));
+    if (stored) return stored;
+    const now = Date.now();
+    localStorage.setItem(key, String(now));
+    return now;
+  });
+  const [now, setNow] = useState(Date.now);
+  const left = Math.max(0, Math.ceil(GEO_SECONDS - (now - startedAt) / 1000));
+  useEffect(() => {
+    if (left === 0) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [left === 0]);
+  return left;
+}
+
+function GeoQuestion({
+  team,
+  q,
+  value,
+  mascot,
+  onChange,
+}: {
+  team: TeamId;
+  q: PublicQuestion;
+  value: LatLng | undefined;
+  mascot: string;
+  onChange: (v: AnswerValue | null, debounceMs?: number) => void;
+}) {
+  const left = useGeoTimeLeft(team, q.id);
+  const timeUp = left === 0;
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <div className="geo-layout">
+      {q.image && <QuestionImage file={q.image} />}
+      <div className="geo-map">
+        <div className={`geo-timer ${timeUp ? "up" : left <= 15 ? "low" : ""}`}>{timeUp ? s.geoTimeUp : s.geoTimeLeft(clock)}</div>
+        <GeoPicker value={value} start={q.start} mascot={mascot} onPick={timeUp ? undefined : (p) => onChange(p, 0)} />
+        {!timeUp && <p className="muted">{value ? s.geoPlaced : s.geoHint}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ListInputs({ clues, value, onChange }: { clues: string[]; value?: string[]; onChange: (v: string[] | null) => void }) {
+  const set = (i: number, text: string) => {
+    const next = clues.map((_, j) => (j === i ? text : (value?.[j] ?? "")));
+    onChange(next.some((x) => x.trim()) ? next : null);
+  };
+  return (
+    <ol className="list-inputs">
+      {clues.map((clue, i) => (
+        <li key={i}>
+          <label>
+            <span className="list-clue">{clue}</span>
+            <input className="answer-input" value={value?.[i] ?? ""} autoFocus={i === 0} onChange={(e) => set(i, e.target.value)} />
+          </label>
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -157,6 +157,7 @@ function RevealControl({ view, act }: { view: HostView; act: Act }) {
 function formatCorrect(q: HostQuestion) {
   if (q.type === "geo") return q.label ?? `${q.answer.lat.toFixed(4)}, ${q.answer.lng.toFixed(4)}`;
   if (q.type === "number") return q.unit ? `${formatNumber(q.answer)} ${q.unit}` : formatNumber(q.answer);
+  if (q.type === "list" || q.type === "choice") return formatAnswer(q, q.answer);
   return q.answer;
 }
 
